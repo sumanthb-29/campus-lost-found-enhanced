@@ -1,0 +1,585 @@
+{
+  "info": {
+    "name": "Campus Lost and Found Portal \u2014 Complete API Test Suite",
+    "description": "Run requests in order after npm run seed. The collection creates a unique QA user and a temporary found item, then exercises registration, login, item listing/retrieval/create/update/delete, validation, claims, admin review, statistics, 401 and 403 access controls. It includes automated assertions; results are real only after execution.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "qaEmail",
+      "value": ""
+    },
+    {
+      "key": "qaPassword",
+      "value": "TestPass123!"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@saiuniversity.edu"
+    },
+    {
+      "key": "adminPassword",
+      "value": "ChangeMe123!"
+    },
+    {
+      "key": "sampleFoundItemId",
+      "value": ""
+    },
+    {
+      "key": "createdItemId",
+      "value": ""
+    },
+    {
+      "key": "claimId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Health check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"API is healthy\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Register unique QA user",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\": \"API Test Student\", \"email\": \"{{qaEmail}}\", \"password\": \"{{qaPassword}}\"}"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"qaEmail\", \"qa.\" + Date.now() + \"@example.edu\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"User registered\", () => pm.response.to.have.status(201));",
+              "const d=pm.response.json(); pm.collectionVariables.set(\"token\", d.token); pm.collectionVariables.set(\"qaUserId\", d.user.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Login QA user",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{qaEmail}}\", \"password\": \"{{qaPassword}}\"}"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Login succeeds\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"token\", pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Login administrator",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"{{adminPassword}}\"}"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Admin login succeeds\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"adminToken\", pm.response.json().token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Create found test item as admin for claim workflow",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/items",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\": \"Postman QA Found Item\", \"category\": \"Other\", \"description\": \"Temporary found item created by the Postman test suite.\", \"location\": \"QA Test Lab\", \"itemDate\": \"2026-11-28\", \"listingType\": \"found\"}"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Found test item created\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"sampleFoundItemId\", pm.response.json().item._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 List items and verify sample records",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/items"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Items are listed\", () => pm.response.to.have.status(200));",
+              "const d=pm.response.json(); pm.expect(d.items.length, \"Seed at least 10 sample records with npm run seed\").to.be.at.least(10);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Retrieve found test item by ID",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/items/{{sampleFoundItemId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Item is retrieved\", () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().item._id).to.eql(pm.collectionVariables.get(\"sampleFoundItemId\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Create a lost item as QA user",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/items",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\": \"Postman QA Test Item\", \"category\": \"Other\", \"description\": \"Temporary report created by the Postman collection.\", \"location\": \"QA Test Lab\", \"itemDate\": \"2026-11-28\", \"listingType\": \"lost\"}"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Item created\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"createdItemId\", pm.response.json().item._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Update the QA item",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/items/{{createdItemId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"description\": \"Updated description from the Postman API test.\", \"location\": \"QA Test Lab - Updated\"}"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Owner can update own listing\", () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().item.location).to.eql(\"QA Test Lab - Updated\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Invalid item input",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/items",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\": \"\"}"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Invalid input is rejected\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 View my listings",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/items/mine",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Protected listings endpoint works\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 Submit a claim for the found test item",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/claims",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"itemId\": \"{{sampleFoundItemId}}\", \"message\": \"I can identify a unique mark and the contents of this item.\", \"proof\": \"Postman QA claim\"}"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Claim is submitted\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"claimId\", pm.response.json().claim._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 View my claims",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/claims/mine",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"My claims endpoint works\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 Admin reviews all claims",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/claims",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Admin can view claims\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 Admin approves claim",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/claims/{{claimId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\": \"approved\"}"
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Admin can approve claim\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 Admin dashboard statistics",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/admin/stats",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Admin stats are returned\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 Unauthorized admin access (no token)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/admin/stats"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Missing token is rejected\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 Forbidden admin access (student token)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/admin/stats",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Student is forbidden from admin endpoint\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 Delete QA test item",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/items/{{createdItemId}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Owner can delete own listing\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 Delete admin-created claim test item",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/items/{{sampleFoundItemId}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Admin can delete test listing\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

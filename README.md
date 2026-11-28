@@ -177,4 +177,5 @@ Start with `docs/PROJECT-REPORT-DRAFT.md` and the compliance checklist. The brie
 
 Complete `docs/ai-disclosure.md` accurately. Customize the project, review each route/model/function, run the application, capture your own evidence and prepare to explain the database, API flow, authentication, claim workflow and custom feature. Your instructor may ask you to make a small live code modification.
 #   c a m p u s - l o s t - f o u n d - e n h a n c e d  
+ #   c a m p u s - l o s t - f o u n d - e n h a n c e d  
  

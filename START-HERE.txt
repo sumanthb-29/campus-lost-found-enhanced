@@ -1,0 +1,21 @@
+CAMPUS LOST AND FOUND PORTAL — QUICK START (WINDOWS)
+
+1. Install Node.js 18+ (LTS) and MongoDB Community Server, or prepare MongoDB Atlas.
+2. Open PowerShell in THIS folder (the folder containing package.json and server.js).
+3. Run:
+     npm install
+     npm run setup:env
+     notepad .env
+4. In .env, set MONGODB_URI and a private JWT_SECRET (at least 24 characters). Save and close Notepad.
+5. Start your local MongoDB service in Windows Services, if using local MongoDB.
+6. Run:
+     npm run seed
+     npm run dev
+7. Open http://localhost:5000
+
+The default `npm run dev` runs Node directly; it does not require a global nodemon installation.
+Optional auto-restart: npm run dev:watch (after npm install).
+
+If MongoDB reports ECONNREFUSED, start the MongoDB service or check your Atlas connection string.
+Do not share or upload your .env file.
+See README.md and docs/ for complete instructions and assignment checklist.
